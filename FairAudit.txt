@@ -1,0 +1,145 @@
+Tight.GridRound.round_safe {I Ω : Type} [DecidableEq I] [Fintype I] [Encodable I] [Fintype Ω] [Encodable Ω] {p : Ω → ℚ}
+  {Z : Ω → Finset I} {P : Finset I → Prop} {l : List I} {rel : ℝ → ℝ → Bool} {q : ℕ} (E : Tight.Exec.Env I ℝ)
+  (w : Tight.Exec.Rate) (M : Tight.Packing.Independent P) (ht : ∀ (U : Finset I), E.test U = true ↔ P U)
+  (hle : ∀ (x y : ℝ), rel x y = true ↔ x ≤ y) (hl : Tight.Sampling.Full l) (hf : Tight.Compare.Submodular E.value)
+  (hn : ∀ (o : Ω), 0 ≤ p o) (hu : ∑ o, p o = 1) (hc : Tight.DetRound.Associated (fun o => ↑(p o)) Z) (hq : 0 < q)
+  (hz :
+    Tight.GridRound.Feasible (Tight.GridRound.capacity q E.test)
+      (Tight.GridRound.gridStart q (Tight.DetRound.margQ p Z)))
+  (hfull :
+    Tight.GridRound.TightAt (Tight.GridRound.capacity q E.test) (Tight.GridRound.gridStart q (Tight.DetRound.margQ p Z))
+      Finset.univ)
+  (he :
+    ∀ (i : I), ↑(Tight.GridRound.gridStart q (Tight.DetRound.margQ p Z) (some i)) / ↑q = Tight.DetRound.margQ p Z i) :
+  Tight.Exec.Prog.Safe E w (Tight.GridRound.round rel p Z l q)
+    (Tight.GridRound.cost q (Fintype.card I) (Fintype.card Ω) w) fun U => P U ∧ ∑ o, ↑(p o) * E.value (Z o) ≤ E.value U
+Tight.GridRound.value_calls (q n d : ℕ) : Tight.GridRound.cost q n d Tight.Exec.valueRate ≤ 16 * d * (n + 1) ^ 3
+Tight.GridRound.independence_calls (q n d : ℕ) :
+  Tight.GridRound.cost q n d Tight.Exec.testRate =
+    (2 * (n + 1) - 1) * (2 * (q + 1) + (n + 1)) * (n * q * (n * q * (q * (n * q + 1))))
+Tight.Final.walkSet_spec {ε : ℚ} (he : 0 < ε) {n : ℕ} {M : Tight.Greedy.Mat n} {E : Tight.Exec.Env (Fin n) ℝ}
+  (hi : Tight.Exec.Instance M E) (O : Tight.Greedy.Sub n) (ho : M.ind O)
+  (opt : ∀ (U : Tight.Greedy.Sub n), M.ind U → E.value U ≤ E.value O) :
+  M.ind (Tight.Final.walkSet he E) ∧ (Tight.Certificate.C - ↑ε) * E.value O ≤ E.value (Tight.Final.walkSet he E)
+Tight.Final.walk_bound {ε : ℚ} (he : 0 < ε) (w : Tight.Exec.Rate) :
+  ∃ p,
+    ∀ (n : ℕ),
+      (Tight.Final.preparedWalk he Tight.Exec.realLE n).Pure ∧
+        ∀ (M : Tight.Greedy.Mat n) (E : Tight.Exec.Env (Fin n) ℝ),
+          Tight.Exec.Instance M E →
+            ∀ (O : Tight.Greedy.Sub n),
+              M.ind O →
+                (∀ (U : Tight.Greedy.Sub n), M.ind U → E.value U ≤ E.value O) →
+                  Tight.Exec.Prog.Safe E w (Tight.Final.preparedWalk he Tight.Exec.realLE n)
+                    (Tight.Final.walkBase he ^ n * Polynomial.eval n p) fun I =>
+                    M.ind I ∧ (Tight.Certificate.C - ↑ε) * E.value O ≤ E.value I
+Tight.Fair.Noise.test_coarse {n r m Q H : ℕ} {a b : Tight.Fair.Noise} {e : a.X × Fin Q → b.X}
+  (he : b.p = Tight.Fair.pushMass (a.jitter Q) e) (hv : ∀ (w : a.X × Fin Q), b.val (e w) = a.shrink Q w) (hQ : 0 < Q)
+  (hH : 0 < H) (c : Fin n → Tight.Fair.CodeWord r m) {f : Finset (Fin n) → ℝ} (hf : Tight.Compare.Submodular f)
+  (hn : ∀ (S : Finset (Fin n)), 0 ≤ f S) :
+  a.test c (Q * H) f - 4 * √↑r / ↑H * Tight.Sampling.draw (List.finRange n) (fun x => 1 / 2) f ≤ b.test c H f
+Tight.Fair.integer_grid {δ : ℝ} (h : Tight.Fair.IntegerEstimate) (hd : 0 < δ) (hd' : δ < 1) :
+  ∃ A i D v Z,
+    (Tight.Exec.Major fun n => Fintype.card (A n)) ∧
+      Tight.Exec.Major D ∧
+        ∀ (n : ℕ), 0 < D n ∧ Tight.Fair.Layer (List.finRange n) δ (Tight.Fair.gridMass (D n) (v n)) (Z n)
+def Tight.Fair.FineEstimate : Prop :=
+∀ (δ : ℝ),
+  0 < δ →
+    δ < 1 →
+      ∃ ρ B K,
+        0 < ρ ∧
+          ∀ (n r m : ℕ) (c : Fin n → Tight.Fair.CodeWord r m),
+            0 < r →
+              (∀ (i j : Fin n), i ≠ j → ↑(Tight.Fair.matchSet (c i) (c j)).card ≤ ρ * ↑r) →
+                ∃ H Q a,
+                  0 < H ∧
+                    0 < Q ∧
+                      H ≤ K * r ∧
+                        4 * √↑r / ↑H ≤ δ / 8 ∧
+                          a.moment / ↑Q ≤ B ∧
+                            ∀ (f : Finset (Fin n) → ℝ),
+                              Tight.Compare.Submodular f →
+                                (∀ (U : Finset (Fin n)), 0 ≤ f U) →
+                                  (1 - δ / 8) * Tight.Sampling.draw (List.finRange n) (fun x => 1 / 2) f ≤
+                                    a.test c (Q * H) f
+def Tight.Fair.IntegerEstimate : Prop :=
+∀ (δ : ℝ),
+  0 < δ →
+    δ < 1 →
+      ∃ ρ L K,
+        0 < ρ ∧
+          ∀ (n r m : ℕ) (c : Fin n → Tight.Fair.CodeWord r m),
+            0 < r →
+              (∀ (i j : Fin n), i ≠ j → ↑(Tight.Fair.matchSet (c i) (c j)).card ≤ ρ * ↑r) →
+                Nonempty (Tight.Fair.Experiment δ L K c)
+structure Tight.Fair.Experiment {n r m : ℕ} (δ : ℝ) (L K : ℕ) (c : Fin n → Tight.Fair.CodeWord r m) : Type
+number of parameters: 7
+fields:
+  Tight.Fair.Experiment.a : Tight.Fair.Noise
+  Tight.Fair.Experiment.H : ℕ
+  Tight.Fair.Experiment.pos : 0 < self.H
+  Tight.Fair.Experiment.width : self.H ≤ K * r
+  Tight.Fair.Experiment.moment : self.a.moment ≤ δ / 16 * ↑L
+  Tight.Fair.Experiment.lower : ∀ (f : Finset (Fin n) → ℝ),
+      Tight.Compare.Submodular f →
+        (∀ (U : Finset (Fin n)), 0 ≤ f U) →
+          (1 - δ / 4) * Tight.Sampling.draw (List.finRange n) (fun x => 1 / 2) f ≤ self.a.test c self.H f
+constructor:
+  Tight.Fair.Experiment.mk {n r m : ℕ} {δ : ℝ} {L K : ℕ} {c : Fin n → Tight.Fair.CodeWord r m} (a : Tight.Fair.Noise)
+    (H : ℕ) (pos : 0 < H) (width : H ≤ K * r) (moment : a.moment ≤ δ / 16 * ↑L)
+    (lower :
+      ∀ (f : Finset (Fin n) → ℝ),
+        Tight.Compare.Submodular f →
+          (∀ (U : Finset (Fin n)), 0 ≤ f U) →
+            (1 - δ / 4) * Tight.Sampling.draw (List.finRange n) (fun x => 1 / 2) f ≤ a.test c H f) :
+    Tight.Fair.Experiment δ L K c
+def Tight.Fair.Noise.test : Tight.Fair.Noise →
+  {n r m : ℕ} → (Fin n → Tight.Fair.CodeWord r m) → ℕ → (Finset (Fin n) → ℝ) → ℝ :=
+fun a {n r m} c H f =>
+  ∑ v, Tight.Fair.iidMass a.p v * ∑ t, Tight.Fair.Noise.rate H * f (Tight.Fair.threshold c H (fun j => a.val (v j)) t)
+Tight.Exec.DetOuter.attain_of_integer (h : Tight.Fair.IntegerEstimate) (ε : ℝ) (he : 0 < ε) :
+  Tight.Certificate.C - ε ∈ Tight.Match.ratios Tight.Exec.DetOuter.family
+Tight.Exec.DetOuter.common_of_fine (h : Tight.Fair.FineEstimate) :
+  IsLUB (Tight.Match.ratios Tight.Exec.DetOuter.family) Tight.Certificate.C ∧
+    IsLUB Tight.Hardness.poly Tight.Certificate.C
+'Tight.GridRound.walk_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.GridRound.advance_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.GridRound.round_pure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.GridRound.round_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.GridRound.major_cost' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.GridRound.value_calls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.GridRound.independence_calls' depends on axioms: [propext]
+'Tight.FiniteLP.Stage.grid_start' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.FiniteLP.Stage.walkBest_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.FiniteLP.Stage.major_walkData' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Final.walkSet_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Final.walk_attain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Final.walk_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.exists_codeVec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.Ball.grid_visits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.bias_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.Layer.lower_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.Layer.shared_mean' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.shared_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.sharedSetQ_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.FiniteLP.Stage.fairCoupled' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.integral_chord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.prefix_minorant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.cut_loss' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.coarse_loss' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.Noise.test_coarse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.clip_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.restore_save' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.small_major' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.robust_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.rational_layer_finite' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.Experiment.layer_grid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.integer_grid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Fair.integer_of_fine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Exec.DetOuter.common_of_fair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Exec.DetOuter.attain_of_integer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Exec.DetOuter.common_of_integer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Exec.DetOuter.common_of_fine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.Final.rand_common' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tight.partition_upper' depends on axioms: [propext, Classical.choice, Quot.sound]

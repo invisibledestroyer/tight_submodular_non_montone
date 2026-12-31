@@ -1,0 +1,14 @@
+# Lake dependencies and Lean build products
+.lake/
+*.olean
+*.olean.*
+*.ilean
+*.ir
+*.trace
+
+# Local editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
